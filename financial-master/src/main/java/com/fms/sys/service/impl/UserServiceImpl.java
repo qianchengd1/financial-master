@@ -1,0 +1,89 @@
+package com.fms.sys.service.impl;
+
+import com.fms.common.utils.JwtUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fms.sys.entity.User;
+import com.fms.sys.mapper.UserMapper;
+import com.fms.sys.service.IUserService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fms.common.utils.JwtUtil;
+import io.jsonwebtoken.Claims;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+
+/**
+ * <p>
+ *  服务实现类
+ * </p>
+ *
+ * @author Jinfeng
+ * @since 2023-02-24
+ */
+@Service
+public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IUserService {
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Override
+    public Map<String, Object> login(User user) { //登录逻辑
+        //根据用户名和密码查询
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getUsername,user.getUsername());
+        wrapper.eq(User::getPassword,user.getPassword());
+        User loginUser = this.baseMapper.selectOne(wrapper);
+        //结果不为空，则生成token，并将用户信息存入redis
+        if(loginUser != null){
+            // 使用 JWT 生成 Token
+            String token = jwtUtil.createToken(loginUser.getId(), loginUser.getUsername());
+
+            //返回数据
+            Map<String, Object> data = new HashMap<>();
+            data.put("token", token);
+            return data;
+        }
+        return null;
+    }
+
+    @Override
+    public Map<String, Object> getUserInfo(String token) {
+        // 根据token获取用户信息，解析 JWT
+        try {
+            Claims claims = jwtUtil.parseToken(token);
+            String username = claims.getSubject();
+            Integer userId = claims.get("userId", Integer.class);
+            
+            // 可以直接从数据库查最新的用户信息，或者只返回 Token 里的信息
+            // 这里为了获取最新的头像和角色，建议查库
+            User loginUser = this.baseMapper.selectById(userId);
+
+            if (loginUser != null) {
+                Map<String, Object> data = new HashMap<>();
+                data.put("id", loginUser.getId());
+                data.put("name", loginUser.getUsername());
+                data.put("avatar", loginUser.getAvatar());
+
+                //角色
+                List<String> roleList = this.baseMapper.getRoleNameByUserId(loginUser.getId());
+                data.put("roles", roleList);
+                return data;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    @Override
+    public void logout(String token) {
+        // JWT 是无状态的，服务端无法直接废除。
+        // 如果需要强制登出，可以将 Token 加入 Redis 黑名单。
+        // 简单实现：这里不做处理，前端清除 Token 即可。
+    }
+}
