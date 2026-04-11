@@ -115,6 +115,59 @@
           </div>
         </div>
 
+        <!-- 优惠券领取专区 -->
+        <div class="floor-section" id="coupons">
+          <div class="floor-header">
+            <h2 class="floor-title">
+              <el-icon class="icon"><Ticket /></el-icon>
+              优惠券领取
+              <span class="subtitle">Coupons</span>
+            </h2>
+            <div class="more-link" @click="$router.push('/my-coupons')">
+              我的优惠券 <el-icon><ArrowRight /></el-icon>
+            </div>
+          </div>
+          
+          <div class="coupon-list" v-loading="couponLoading">
+            <div
+              class="coupon-card"
+              v-for="coupon in claimableCoupons"
+              :key="coupon.id"
+              :class="{ claimed: coupon.claimed }"
+            >
+              <div class="coupon-left">
+                <div class="coupon-value">
+                  <span class="symbol" v-if="coupon.type === 1">¥</span>
+                  <span class="amount">{{ coupon.type === 1 ? coupon.amount : (coupon.discount ? (coupon.discount * 10).toFixed(1) + '折' : '-') }}</span>
+                </div>
+                <div class="coupon-condition">满{{ coupon.minOrderAmount }}可用</div>
+              </div>
+              <div class="coupon-right">
+                <div class="coupon-name">{{ coupon.name }}</div>
+                <div class="coupon-time">
+                  <el-icon><Clock /></el-icon>
+                  {{ formatDate(coupon.endTime) }} 到期
+                </div>
+                <div class="coupon-stock">剩余 {{ coupon.remainingCount }} 张</div>
+              </div>
+              <div class="coupon-action">
+                <el-button
+                  v-if="!coupon.claimed"
+                  type="danger"
+                  size="small"
+                  @click="handleClaimCoupon(coupon)"
+                  :loading="claimingCouponId === coupon.id"
+                >
+                  立即领取
+                </el-button>
+                <el-button v-else type="info" size="small" disabled>已领取</el-button>
+              </div>
+            </div>
+            
+            <el-empty v-if="claimableCoupons.length === 0" description="暂无可领取的优惠券" />
+          </div>
+        </div>
+
         <!-- 推荐专区：如果没选分类则显示 -->
         <div class="floor-section" id="recommend" v-if="!currentCategory && recommendFruits.length > 0">
            <div class="floor-header">
@@ -125,7 +178,7 @@
             </h2>
           </div>
           <div class="fruit-list-grid">
-             <div class="fruit-item" v-for="fruit in recommendFruits" :key="fruit.id">
+            <div class="fruit-item" v-for="fruit in recommendFruits" :key="fruit.id" @click="$router.push(`/fruit/${fruit.id}`)">
               <div class="f-img">
                  <img :src="fruit.imageUrl || getPlaceholderImg(fruit.name)" :alt="fruit.name">
                  <div class="f-tag hot">推荐</div>
@@ -139,7 +192,7 @@
                     <span class="num">{{ fruit.price }}</span>
                     <span class="unit">/{{ fruit.unit || '斤' }}</span>
                   </div>
-                  <el-button type="danger" circle size="small" icon="Plus" @click="$router.push('/booking')"></el-button>
+                  <el-button type="danger" circle size="small" icon="Plus" @click.stop="$router.push('/booking')"></el-button>
                 </div>
               </div>
             </div>
@@ -160,10 +213,10 @@
           </div>
           
           <div class="fruit-list-grid">
-            <div class="fruit-item" v-for="fruit in fruits" :key="fruit.id">
+            <div class="fruit-item" v-for="fruit in fruits" :key="fruit.id" @click="$router.push(`/fruit/${fruit.id}`)">
               <div class="f-img">
-                 <img :src="fruit.imageUrl || getPlaceholderImg(fruit.name)" :alt="fruit.name">
-                 <div class="f-season" v-if="fruit.season">{{ fruit.season }}</div>
+                <img :src="fruit.imageUrl || getPlaceholderImg(fruit.name)" :alt="fruit.name">
+                <div class="f-season" v-if="fruit.season">{{ fruit.season }}</div>
               </div>
               <div class="f-info">
                 <h3 class="f-name">{{ fruit.name }}</h3>
@@ -175,7 +228,7 @@
                     <span class="num">{{ fruit.price }}</span>
                     <span class="unit">/{{ fruit.unit || '斤' }}</span>
                   </div>
-                  <el-button type="primary" circle size="small" icon="Plus" @click="$router.push('/booking')"></el-button>
+                  <el-button type="primary" circle size="small" icon="Plus" @click.stop="$router.push('/booking')"></el-button>
                 </div>
               </div>
             </div>
@@ -252,12 +305,13 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { getHomeData, getClientFruitList } from '../../api/client'
+import { getHomeData, getClientFruitList, getClaimableCoupons, claimCoupon } from '../../api/client'
 import { useUserStore } from '../../store/user'
+import { ElMessage } from 'element-plus'
 import {
   Search, List, User, ArrowRight, Calendar,
   Food, Location, UserFilled, Refresh, Plus, LocationInformation,
-  Trophy, Apple, Goods, House
+  Trophy, Apple, Goods, House, Ticket, Clock
 } from '@element-plus/icons-vue'
 
 const router = useRouter()
@@ -275,14 +329,79 @@ const currentPage = ref(1)
 const pageSize = ref(8)
 const total = ref(0)
 
-const fetchFruitList = async () => {
+// 优惠券相关
+const claimableCoupons = ref([])
+const couponLoading = ref(false)
+const claimingCouponId = ref(null)
+
+// 格式化日期
+const formatDate = (dateStr) => {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+// 加载可领取优惠券
+const loadClaimableCoupons = async () => {
+  couponLoading.value = true
   try {
-    const res = await getClientFruitList({
-      current: currentPage.value,
-      size: pageSize.value,
-      name: searchQuery.value,
-      category: currentCategory.value // 传递分类参数
+    const userId = userStore.userInfo?.id
+    const res = await getClaimableCoupons(userId)
+    if (res.code === 20000) {
+      claimableCoupons.value = res.data.map(coupon => ({
+        ...coupon,
+        claimed: coupon.claimed || false,
+        remainingCount: coupon.totalCount - coupon.usedCount
+      })) || []
+    }
+  } catch (error) {
+    console.error('获取优惠券失败:', error)
+  } finally {
+    couponLoading.value = false
+  }
+}
+
+// 领取优惠券
+const handleClaimCoupon = async (coupon) => {
+  if (!userStore.token || !userStore.userInfo?.id) {
+    ElMessage.warning('请先登录后再领取优惠券')
+    router.push('/user-login')
+    return
+  }
+  
+  claimingCouponId.value = coupon.id
+  try {
+    const res = await claimCoupon({
+      userId: userStore.userInfo.id,
+      couponId: coupon.id
     })
+    if (res.code === 20000) {
+      ElMessage.success('领取成功！')
+      // 更新优惠券状态
+      coupon.claimed = true
+      coupon.remainingCount = coupon.remainingCount - 1
+    } else {
+      ElMessage.error(res.message || '领取失败')
+    }
+  } catch (error) {
+    console.error('领取优惠券失败:', error)
+    ElMessage.error('领取失败，请稍后重试')
+  } finally {
+    claimingCouponId.value = null
+  }
+}
+
+const fetchFruitList = async () => {
+  const params = {
+    current: currentPage.value,
+    size: pageSize.value,
+    name: searchQuery.value,
+    category: currentCategory.value // 传递分类参数
+  }
+  console.log('请求参数:', params)
+  try {
+    const res = await getClientFruitList(params)
+    console.log('响应数据:', res)
     if (res.code === 20000) {
       fruits.value = res.data.records
       total.value = res.data.total
@@ -293,6 +412,7 @@ const fetchFruitList = async () => {
 }
 
 const handleSearch = () => {
+  console.log('搜索关键词:', searchQuery.value)
   currentPage.value = 1
   fetchFruitList()
 }
@@ -344,6 +464,9 @@ onMounted(async () => {
 
   // 获取分页水果列表
   fetchFruitList()
+  
+  // 获取可领取优惠券
+  loadClaimableCoupons()
 })
 
 const handleProfileClick = () => {
@@ -657,6 +780,7 @@ const handleProfileClick = () => {
   overflow: hidden;
   border: 1px solid #f0f0f0;
   transition: all 0.3s;
+  cursor: pointer;
 }
 
 .fruit-item:hover {
@@ -815,6 +939,101 @@ const handleProfileClick = () => {
   font-weight: 500;
 }
 
+/* 优惠券列表 */
+.coupon-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.coupon-card {
+  background: white;
+  border-radius: 12px;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  border: 1px solid #ff6b00;
+  transition: all 0.3s;
+}
+
+.coupon-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 5px 15px rgba(255, 107, 0, 0.2);
+}
+
+.coupon-left {
+  width: 100px;
+  background: linear-gradient(135deg, #ff9a00 0%, #ff6b00 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 10px;
+  color: white;
+}
+
+.coupon-value {
+  display: flex;
+  align-items: baseline;
+}
+
+.coupon-value .symbol {
+  font-size: 14px;
+  margin-right: 2px;
+}
+
+.coupon-value .amount {
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.coupon-condition {
+  font-size: 11px;
+  margin-top: 5px;
+  opacity: 0.9;
+  text-align: center;
+}
+
+.coupon-right {
+  flex: 1;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.coupon-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.coupon-time, .coupon-stock {
+  font-size: 12px;
+  color: #999;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.coupon-action {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.coupon-card.claimed {
+  opacity: 0.7;
+  border-color: #ddd;
+}
+
+.coupon-card.claimed .coupon-left {
+  background: #999;
+}
+
 /* 底部 Footer */
 .site-footer {
   background: #333;
@@ -829,6 +1048,7 @@ const handleProfileClick = () => {
   .fruit-list-grid { grid-template-columns: repeat(3, 1fr); }
   .category-menu { display: none; }
   .hero-section { height: auto; flex-direction: column; }
+  .coupon-list { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 }
 
 @media (max-width: 768px) {
@@ -839,5 +1059,10 @@ const handleProfileClick = () => {
   .orchard-display { flex-direction: column; gap: 20px; }
   .quick-nav { flex-wrap: wrap; gap: 20px; }
   .nav-item { width: 45%; }
+  .coupon-list { grid-template-columns: 1fr; }
+  .coupon-card { flex-direction: column; }
+  .coupon-left { width: 100%; padding: 10px; }
+  .coupon-value .amount { font-size: 24px; }
+  .coupon-action { position: relative; top: 0; right: 0; margin-top: 10px; text-align: center; }
 }
 </style>

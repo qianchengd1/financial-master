@@ -56,44 +56,9 @@
       </el-col>
     </el-row>
 
-    <el-row :gutter="20">
-      <!-- 本周订单趋势 -->
-      <el-col :span="12">
-        <el-card>
-          <template #header>
-            <div class="card-header">
-              <span>本周订单趋势</span>
-            </div>
-          </template>
-          <div id="weeklyChart" style="height: 300px;"></div>
-        </el-card>
-      </el-col>
-
-      <!-- 水果销量排行 -->
-      <el-col :span="12">
-        <el-card>
-          <template #header>
-            <div class="card-header">
-              <span>水果销量排行</span>
-            </div>
-          </template>
-          <el-table :data="fruitRanking" style="width: 100%">
-            <el-table-column type="index" label="排名" width="60"></el-table-column>
-            <el-table-column prop="name" label="水果名称"></el-table-column>
-            <el-table-column prop="quantity" label="销量（斤）"></el-table-column>
-            <el-table-column prop="amount" label="销售额">
-              <template #default="scope">
-                ¥{{ scope.row.amount }}
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-      </el-col>
-    </el-row>
-
     <el-row :gutter="20" style="margin-top: 20px;">
       <!-- 最新订单 -->
-      <el-col :span="12">
+      <el-col :span="24">
         <el-card>
           <template #header>
             <div class="card-header">
@@ -117,9 +82,11 @@
           </el-table>
         </el-card>
       </el-col>
-
+    </el-row>
+    
+    <el-row :gutter="20" style="margin-top: 20px;">
       <!-- 最新评论 -->
-      <el-col :span="12">
+      <el-col :span="24">
         <el-card>
           <template #header>
             <div class="card-header">
@@ -146,7 +113,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Document, Money, User, Calendar } from '@element-plus/icons-vue'
-import { getDashboardStats, getWeeklyTrend, getFruitRanking, getRecentOrders, getRecentComments } from '../../api/dashboard'
+import { getDashboardStats, getRecentOrders, getRecentComments } from '../../api/dashboard'
 
 const router = useRouter()
 
@@ -157,7 +124,6 @@ const stats = reactive({
   pendingOrders: 0
 })
 
-const fruitRanking = ref([])
 const recentOrders = ref([])
 const recentComments = ref([])
 
@@ -197,12 +163,6 @@ const loadDashboardData = async () => {
     const statsRes = await getDashboardStats()
     if (statsRes.code === 20000) {
       Object.assign(stats, statsRes.data)
-    }
-
-    // 加载水果销量排行
-    const rankingRes = await getFruitRanking()
-    if (rankingRes.code === 20000) {
-      fruitRanking.value = rankingRes.data || []
     }
 
     // 加载最新订单

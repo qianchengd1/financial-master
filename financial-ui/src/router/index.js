@@ -106,6 +106,18 @@ const routes = [
     name: 'Profile',
     component: () => import('../views/client/Profile.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/my-coupons',
+    name: 'MyCoupons',
+    component: () => import('../views/client/MyCoupons.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/fruit/:id',
+    name: 'FruitDetail',
+    component: () => import('../views/client/FruitDetail.vue'),
+    meta: { requiresAuth: false, allowGuest: true }
   }
 ]
 

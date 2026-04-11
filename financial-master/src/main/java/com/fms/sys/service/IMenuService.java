@@ -8,8 +8,8 @@ import com.baomidou.mybatisplus.extension.service.IService;
  *  服务类
  * </p>
  *
- * @author Jinfeng
- * @since 2023-02-24
+ * @author zhurui
+ * @since 2026-03-05
  */
 public interface IMenuService extends IService<Menu> {
 

@@ -10,8 +10,8 @@ import java.io.Serializable;
  * 
  * </p>
  *
- * @author Jinfeng
- * @since 2023-02-24
+ * @author zhurui
+ * @since 2026-03-05
  */
 @TableName("x_user")
 public class User implements Serializable {
@@ -34,6 +34,9 @@ public class User implements Serializable {
     private String avatar;
 
     private Integer deleted;
+
+    @com.baomidou.mybatisplus.annotation.TableField(exist = false)
+    private java.util.List<String> roles;
 
     public Integer getId() {
         return id;
@@ -90,6 +93,14 @@ public class User implements Serializable {
 
     public void setDeleted(Integer deleted) {
         this.deleted = deleted;
+    }
+
+    public java.util.List<String> getRoles() {
+        return roles;
+    }
+
+    public void setRoles(java.util.List<String> roles) {
+        this.roles = roles;
     }
 
     @Override

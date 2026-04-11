@@ -7,5 +7,5 @@ import com.fms.sys.service.IActivityService;
 import org.springframework.stereotype.Service;
 
 @Service
-public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> implements IActivityService {
+public class  ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> implements IActivityService {
 }

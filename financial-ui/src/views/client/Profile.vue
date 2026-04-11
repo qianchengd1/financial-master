@@ -26,6 +26,9 @@
             点击登录享受更多权益
           </div>
         </div>
+        <div class="edit-icon" v-if="userInfo.name" @click="openEditDialog">
+          <el-icon><Edit /></el-icon>
+        </div>
       </div>
       
       <!-- 会员权益卡片 -->
@@ -81,13 +84,13 @@
         <el-icon class="arrow"><ArrowRight /></el-icon>
       </div>
       
-      <div class="menu-item">
+      <div class="menu-item" @click="$router.push('/my-coupons')">
         <div class="left">
           <el-icon class="menu-icon c2"><Ticket /></el-icon>
           <span class="menu-text">优惠券</span>
         </div>
         <div class="right">
-          <span class="tip-text">2张可用</span>
+          <span class="tip-text">{{ availableCouponCount }}张可用</span>
           <el-icon class="arrow"><ArrowRight /></el-icon>
         </div>
       </div>
@@ -118,18 +121,57 @@
 
     <!-- 底部导航占位 -->
     <div class="bottom-spacer"></div>
+
+    <!-- 编辑个人信息对话框 -->
+    <el-dialog
+      v-model="editDialogVisible"
+      title="编辑个人信息"
+      width="90%"
+      :close-on-click-modal="false"
+      class="edit-dialog"
+    >
+      <el-form :model="editForm" label-width="80px" class="edit-form">
+        <el-form-item label="用户名">
+          <el-input v-model="editForm.username" disabled placeholder="用户名不可修改" />
+        </el-form-item>
+        <el-form-item label="手机号">
+          <el-input v-model="editForm.phone" placeholder="请输入手机号" maxlength="11" />
+        </el-form-item>
+        <el-form-item label="邮箱">
+          <el-input v-model="editForm.email" placeholder="请输入邮箱" />
+        </el-form-item>
+        <el-form-item label="头像">
+          <el-upload
+            class="avatar-uploader"
+            :action="uploadUrl"
+            :headers="uploadHeaders"
+            :show-file-list="false"
+            :on-success="handleAvatarSuccess"
+            :before-upload="beforeAvatarUpload"
+          >
+            <img v-if="editForm.avatar" :src="editForm.avatar" class="avatar-preview" />
+            <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+          </el-upload>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveUserInfo" :loading="saving">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../../store/user'
-import { ElMessageBox } from 'element-plus'
+import { ElMessageBox, ElMessage } from 'element-plus'
+import { updateUserInfo } from '../../api/user'
 import {
   ArrowLeft, ArrowRight, Setting, Wallet, Clock,
   ChatDotSquare, Service, Calendar, Ticket,
-  LocationInformation, Phone
+  LocationInformation, Phone, Edit, Plus
 } from '@element-plus/icons-vue'
 
 const router = useRouter()
@@ -139,9 +181,104 @@ const userInfo = computed(() => {
   return userStore.userInfo || {}
 })
 
+// 可用优惠券数量
+const availableCouponCount = ref(0)
+
+// 获取可用优惠券数量
+const loadAvailableCouponCount = async () => {
+  try {
+    // 这里应该调用API获取实际的优惠券数量
+    // 暂时使用模拟数据
+    availableCouponCount.value = 2
+  } catch (error) {
+    console.error('获取优惠券数量失败:', error)
+    availableCouponCount.value = 0
+  }
+}
+
+onMounted(() => {
+  loadAvailableCouponCount()
+})
+
+// 编辑个人信息相关
+const editDialogVisible = ref(false)
+const saving = ref(false)
+const uploadUrl = '/api/common/upload'
+const token = userStore.token || localStorage.getItem('token')
+const uploadHeaders = {
+  'X-Token': token
+}
+const editForm = reactive({
+  id: null,
+  username: '',
+  phone: '',
+  email: '',
+  avatar: ''
+})
+
 const formatPhone = (phone) => {
   if (!phone) return ''
   return phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2')
+}
+
+const openEditDialog = () => {
+  editForm.id = userInfo.value.id
+  editForm.username = userInfo.value.name
+  editForm.phone = userInfo.value.phone || ''
+  editForm.email = userInfo.value.email || ''
+  editForm.avatar = userInfo.value.avatar || ''
+  editDialogVisible.value = true
+}
+
+const handleAvatarSuccess = (response) => {
+  if (response.code === 20000) {
+    editForm.avatar = response.data
+    ElMessage.success('头像上传成功')
+  } else {
+    ElMessage.error('头像上传失败')
+  }
+}
+
+const beforeAvatarUpload = (file) => {
+  const isImage = file.type.startsWith('image/')
+  const isLt2M = file.size / 1024 / 1024 < 2
+
+  if (!isImage) {
+    ElMessage.error('只能上传图片文件!')
+    return false
+  }
+  if (!isLt2M) {
+    ElMessage.error('图片大小不能超过 2MB!')
+    return false
+  }
+  return true
+}
+
+const saveUserInfo = async () => {
+  saving.value = true
+  try {
+    const res = await updateUserInfo({
+      id: editForm.id,
+      phone: editForm.phone,
+      email: editForm.email,
+      avatar: editForm.avatar
+    })
+    if (res.code === 20000) {
+      ElMessage.success('保存成功')
+      // 更新本地存储的用户信息
+      userStore.userInfo.phone = editForm.phone
+      userStore.userInfo.email = editForm.email
+      userStore.userInfo.avatar = editForm.avatar
+      editDialogVisible.value = false
+    } else {
+      ElMessage.error(res.message || '保存失败')
+    }
+  } catch (error) {
+    console.error(error)
+    ElMessage.error('系统繁忙，请稍后再试')
+  } finally {
+    saving.value = false
+  }
 }
 
 const handleLogout = () => {
@@ -414,5 +551,54 @@ const handleLogout = () => {
   .profile-header {
     padding-bottom: 50px;
   }
+}
+
+.edit-icon {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.2);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.edit-icon:active {
+  background: rgba(255,255,255,0.3);
+}
+
+.edit-icon .el-icon {
+  font-size: 20px;
+  color: white;
+}
+
+.avatar-uploader .el-upload {
+  border: 1px dashed #d9d9d9;
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.avatar-uploader .el-upload:hover {
+  border-color: #409EFF;
+}
+
+.avatar-uploader-icon {
+  font-size: 28px;
+  color: #8c939d;
+  width: 100px;
+  height: 100px;
+  line-height: 100px;
+  text-align: center;
+}
+
+.avatar-preview {
+  width: 100px;
+  height: 100px;
+  display: block;
 }
 </style>

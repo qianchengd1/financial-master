@@ -48,6 +48,14 @@ export function updateUser(data) {
   })
 }
 
+export function updateUserInfo(data) {
+  return request({
+    url: '/user/info',
+    method: 'put',
+    data
+  })
+}
+
 export function deleteUser(id) {
   return request({
     url: `/user/${id}`,

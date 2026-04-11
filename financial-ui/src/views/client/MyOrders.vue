@@ -229,7 +229,7 @@
 import { ref, reactive, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { getMyOrders, payOrder, submitComment as submitCommentApi } from '../../api/client'
+import { getMyOrders, payOrder, submitComment as submitCommentApi, cancelOrder } from '../../api/client'
 import { useUserStore } from '../../store/user'
 import {
   ArrowLeft, Document, Calendar, User, Phone,
@@ -322,14 +322,33 @@ const handlePay = async (order) => {
 
 const handleCancel = async (order) => {
   try {
-    await ElMessageBox.confirm('确定要取消这个订单吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
+    // 使用 prompt 让用户输入取消原因
+    const { value: cancelReason } = await ElMessageBox.prompt('请输入取消原因（选填）', '取消订单', {
+      confirmButtonText: '确认取消',
+      cancelButtonText: '暂不取消',
+      inputPlaceholder: '请输入取消原因',
+      inputType: 'textarea',
     })
-    ElMessage.info('取消订单功能开发中...')
-  } catch {
-    // 用户取消
+    
+    loading.value = true
+    const res = await cancelOrder({
+      orderId: order.id,
+      cancelReason: cancelReason || '用户主动取消'
+    })
+    
+    if (res.code === 20000) {
+      ElMessage.success('订单已取消')
+      loadOrders() // 刷新列表
+    } else {
+      ElMessage.error(res.message || '取消失败')
+    }
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error(error)
+      ElMessage.error('系统繁忙，请稍后再试')
+    }
+  } finally {
+    loading.value = false
   }
 }
 

@@ -20,8 +20,8 @@ import java.util.Map;
  *  前端控制器
  * </p>
  *
- * @author Jinfeng
- * @since 2023-02-24
+ * @author zhurui
+ * @since 2026-03-05
  */
 @RestController //前后端交互的是json数据，格式要统一，json.cn编译
 @RequestMapping("/user")
@@ -77,9 +77,16 @@ public class UserController {
         Page<User> page = new Page<>(pageNo,pageSize);
         userService.page(page,wrapper);
 
+        // 为每个用户添加角色信息
+        List<User> records = page.getRecords();
+        for (User user : records) {
+            List<String> roleList = ((com.fms.sys.mapper.UserMapper) userService.getBaseMapper()).getRoleNameByUserId(user.getId());
+            user.setRoles(roleList);
+        }
+
         Map<String,Object> data = new HashMap<>();
         data.put("total",page.getTotal());//返回参数，前后端统一名称
-        data.put("rows",page.getRecords()); //返回查询结果集
+        data.put("rows",records); //返回查询结果集
 
         return  Result.success(data);
     }
@@ -88,7 +95,7 @@ public class UserController {
     public Result<?> addUser(@RequestBody User user){ //RequestBody注解是将json数据转化成user对象
 //    密码加密处理，用BCryptPasswordEncoder，涉及登录逻辑改动：1、密码加密存储到db;2、登录时db和传入的比较
 //        user.setPassword(passwordEncoder.encode(user.getPassword()));
-        userService.save(user);
+        userService.addUser(user);
         return Result.success("新增用户成功");
     }
 
@@ -114,7 +121,7 @@ public class UserController {
     @PutMapping
     public Result<?> updateUser(@RequestBody User user){
         user.setPassword(null);
-        userService.updateById(user);
+        userService.updateUser(user);
         return Result.success("修改用户成功");
     }
 //    要根据ID获取对应的用户信息
@@ -138,12 +145,62 @@ public class UserController {
 //        return Result.success("修改密码成功");
 //    }
 
-//  修改个人信息
-//    @PutMapping
-//    public Result<?> updateInfo(@RequestBody User user){
-////        user.setPassword(null);
-//        userService.updateById(user);
-//        return Result.success("成功修改个人信息");
-//    }
+    /**
+     * 修改个人信息（不涉及角色修改）
+     */
+    @PutMapping("/info")
+    public Result<?> updateInfo(@RequestBody User user){
+        // 只能修改基本信息，防止篡改密码和状态等
+        User updateUser = new User();
+        updateUser.setId(user.getId());
+        updateUser.setPhone(user.getPhone());
+        updateUser.setEmail(user.getEmail());
+        updateUser.setAvatar(user.getAvatar());
+        
+        userService.updateById(updateUser);
+        return Result.success("修改个人信息成功");
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 }

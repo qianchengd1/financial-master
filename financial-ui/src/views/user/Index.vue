@@ -28,6 +28,16 @@
         <el-table-column prop="username" label="用户名"></el-table-column>
         <el-table-column prop="email" label="邮箱"></el-table-column>
         <el-table-column prop="phone" label="手机号"></el-table-column>
+        <el-table-column prop="roles" label="角色" width="150">
+          <template #default="scope">
+            <el-tag v-if="scope.row.roles && scope.row.roles.includes('admin')" type="danger">
+              管理员
+            </el-tag>
+            <el-tag v-else-if="scope.row.roles && scope.row.roles.includes('user')" type="info">
+              普通用户
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="status" label="状态">
           <template #default="scope">
             <el-tag v-if="scope.row.status === 1">正常</el-tag>
@@ -69,6 +79,12 @@
         </el-form-item>
         <el-form-item label="手机号" prop="phone">
           <el-input v-model="userForm.phone" placeholder="请输入手机号"></el-input>
+        </el-form-item>
+        <el-form-item label="角色" prop="roles">
+          <el-select v-model="userForm.roles" placeholder="请选择角色">
+            <el-option label="管理员" value="admin"></el-option>
+            <el-option label="普通用户" value="user"></el-option>
+          </el-select>
         </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-select v-model="userForm.status" placeholder="请选择状态">
@@ -121,6 +137,7 @@ const userForm = reactive({
   password: '',
   email: '',
   phone: '',
+  roles: 'user', // 单选默认普通用户
   status: 1
 })
 
@@ -130,6 +147,7 @@ const rules = {
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
   email: [{ required: true, message: '请输入邮箱', trigger: 'blur' }],
   phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }],
+  roles: [{ required: true, message: '请选择角色', trigger: 'change' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }]
 }
 
@@ -179,6 +197,7 @@ const handleAdd = () => {
     password: '',
     email: '',
     phone: '',
+    roles: 'user',
     status: 1
   })
   dialogVisible.value = true
@@ -190,6 +209,14 @@ const handleEdit = (row) => {
   isEdit.value = true
   // 填充表单数据
   Object.assign(userForm, row)
+  
+  // 从后端的 roles 数组取出一个显示
+  if (Array.isArray(row.roles) && row.roles.length > 0) {
+    userForm.roles = row.roles.includes('admin') ? 'admin' : 'user'
+  } else {
+    userForm.roles = 'user'
+  }
+  
   dialogVisible.value = true
 }
 
@@ -220,13 +247,17 @@ const handleSubmit = () => {
   userFormRef.value.validate(async (valid) => {
     if (valid) {
       try {
+        // 构建提交参数。由于后端接收的是 roles 数组，前端由单选下拉框(String)转为数组传输
+        const submitData = { ...userForm }
+        submitData.roles = [userForm.roles]
+        
         let res
         if (isEdit.value) {
           // 编辑用户
-          res = await updateUser(userForm)
+          res = await updateUser(submitData)
         } else {
           // 新增用户
-          res = await addUser(userForm)
+          res = await addUser(submitData)
         }
         if (res.code === 20000) {
           ElMessage.success(isEdit.value ? '编辑成功' : '新增成功')

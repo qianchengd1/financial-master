@@ -10,8 +10,8 @@ import java.time.LocalDateTime;
  * 
  * </p>
  *
- * @author Jinfeng
- * @since 2023-03-18
+ * @author zhurui
+ * @since 2026-03-05
  */
 public class Notice implements Serializable {
 

@@ -17,6 +17,14 @@ export function getClientFruitList(params) {
   })
 }
 
+// 获取水果详情
+export function getClientFruitDetail(id) {
+  return request({
+    url: `/client/fruit/${id}`,
+    method: 'get'
+  })
+}
+
 // 获取活动列表（分页）
 export function getClientActivityList(params) {
   return request({
@@ -76,5 +84,41 @@ export function getAvailableCoupons(orderAmount) {
     url: '/client/coupon/available',
     method: 'get',
     params: { orderAmount }
+  })
+}
+
+// 取消订单
+export function cancelOrder(data) {
+  return request({
+    url: '/client/order/cancel',
+    method: 'post',
+    data
+  })
+}
+
+// 获取我的优惠券列表
+export function getMyCoupons(userId) {
+  return request({
+    url: '/client/coupon/my',
+    method: 'get',
+    params: { userId }
+  })
+}
+
+// 获取可领取的优惠券列表
+export function getClaimableCoupons(userId) {
+  return request({
+    url: '/client/coupon/claimable',
+    method: 'get',
+    params: { userId }
+  })
+}
+
+// 领取优惠券
+export function claimCoupon(data) {
+  return request({
+    url: '/client/coupon/claim',
+    method: 'post',
+    data
   })
 }

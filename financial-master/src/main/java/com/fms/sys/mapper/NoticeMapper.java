@@ -8,8 +8,8 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  *  Mapper 接口
  * </p>
  *
- * @author Jinfeng
- * @since 2023-03-18
+ * @author zhurui
+ * @since 2026-03-05
  */
 public interface NoticeMapper extends BaseMapper<Notice> {
 

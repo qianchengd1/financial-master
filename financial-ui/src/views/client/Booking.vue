@@ -40,11 +40,12 @@
             </el-form-item>
 
             <el-form-item label="入园人数" prop="persons" class="form-item-half">
-              <el-input-number 
-                v-model="form.persons" 
-                :min="1" 
-                :max="20" 
-                style="width: 100%" 
+              <el-input-number
+                v-model="form.persons"
+                :min="1"
+                :max="maxPersons"
+                style="width: 100%"
+                :disabled="!selectedSchedule"
               />
             </el-form-item>
           </div>
@@ -164,8 +165,8 @@
         >
           <div class="coupon-left">
             <div class="coupon-amount">
-              <span class="symbol">¥</span>
-              <span class="number">{{ coupon.amount || (coupon.discount * 10) }}</span>
+              <span class="symbol" v-if="coupon.type === 1">¥</span>
+              <span class="number">{{ coupon.type === 1 ? coupon.amount : (coupon.discount ? (coupon.discount * 10).toFixed(1) + '折' : '-') }}</span>
             </div>
             <div class="coupon-condition">满{{ coupon.minOrderAmount }}可用</div>
           </div>
@@ -195,7 +196,7 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../../store/user'
 import { ArrowLeft, User, Phone, Warning, ArrowRight, CircleCheck, Calendar, Ticket, Wallet } from '@element-plus/icons-vue'
-import { submitOrder, getAvailableCoupons } from '../../api/client'
+import { submitOrder, getAvailableCoupons, getAvailableSchedule, getMyCoupons } from '../../api/client'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -207,6 +208,7 @@ const entranceFee = ref(50) // 入园费单价
 const couponDialogVisible = ref(false)
 const availableCoupons = ref([])
 const selectedCoupon = ref(null)
+const userCoupons = ref([])
 
 const form = ref({
   pickingDate: '',
@@ -221,6 +223,10 @@ if (userStore.userInfo) {
   form.value.contactName = userStore.userInfo.name || ''
   form.value.contactPhone = userStore.userInfo.phone || ''
 }
+
+// 可预约的最大人数
+const maxPersons = ref(20)
+const selectedSchedule = ref(null)
 
 const rules = {
   pickingDate: [{ required: true, message: '请选择采摘日期', trigger: 'change' }],
@@ -262,12 +268,54 @@ const disabledDate = (date) => {
   return date.getTime() < Date.now() - 86400000
 }
 
+// 加载可预约日期
+const loadAvailableSchedule = async () => {
+  if (!form.value.pickingDate) return
+  
+  try {
+    const res = await getAvailableSchedule()
+    if (res.code === 20000) {
+      const schedule = res.data.find(s => s.date === form.value.pickingDate)
+      if (schedule) {
+        selectedSchedule.value = schedule
+        maxPersons.value = schedule.maxCapacity - schedule.bookedCount
+        
+        // 如果当前人数超过可用名额，自动调整
+        if (form.value.persons > maxPersons.value) {
+          form.value.persons = maxPersons.value
+        }
+      } else {
+        selectedSchedule.value = null
+        maxPersons.value = 0
+        form.value.persons = 1
+      }
+    }
+  } catch (error) {
+    console.error('加载可预约日期失败', error)
+    selectedSchedule.value = null
+    maxPersons.value = 0
+    form.value.persons = 1
+  }
+}
+
 // 加载可用优惠券
 const loadCoupons = async () => {
   try {
+    // 先加载用户拥有的优惠券
+    const userCouponsRes = await getMyCoupons(userStore.userInfo?.id)
+    if (userCouponsRes.code === 20000) {
+      userCoupons.value = userCouponsRes.data || []
+    }
+    
+    // 再加载满足条件的可用优惠券
     const res = await getAvailableCoupons(parseFloat(totalAmount.value))
     if (res.code === 20000) {
-      availableCoupons.value = res.data || []
+      // 过滤出用户实际拥有的优惠券
+      const userCouponIds = userCoupons.value.map(uc => uc.couponId)
+      availableCoupons.value = (res.data || []).filter(coupon =>
+        userCouponIds.includes(coupon.id)
+      )
+      
       // 检查已选优惠券是否仍然可用
       if (selectedCoupon.value) {
         const stillAvailable = availableCoupons.value.find(c => c.id === selectedCoupon.value.id)
@@ -316,9 +364,36 @@ watch(() => form.value.persons, () => {
   }
 })
 
+// 监听日期变化，更新最大可预约人数
+watch(() => form.value.pickingDate, () => {
+  loadAvailableSchedule()
+})
+
 onMounted(() => {
   loadCoupons()
 })
+
+// 在提交订单前再次验证优惠券有效性
+const validateCouponBeforeSubmit = () => {
+  if (!selectedCoupon.value) return true
+  
+  // 检查用户是否还拥有该优惠券
+  const userHasCoupon = userCoupons.value.some(uc => uc.couponId === selectedCoupon.value.id)
+  if (!userHasCoupon) {
+    selectedCoupon.value = null
+    ElMessage.warning('优惠券已失效，请重新选择')
+    return false
+  }
+  
+  // 检查订单金额是否满足优惠券最低消费要求
+  if (parseFloat(totalAmount.value) < selectedCoupon.value.minOrderAmount) {
+    selectedCoupon.value = null
+    ElMessage.warning('订单金额不满足优惠券使用条件，已取消优惠券')
+    return false
+  }
+  
+  return true
+}
 
 const handleSubmit = async () => {
   if (!userStore.userInfo || !userStore.userInfo.id) {
@@ -331,6 +406,11 @@ const handleSubmit = async () => {
   
   await formRef.value.validate(async (valid) => {
     if (valid) {
+      // 验证优惠券有效性
+      if (!validateCouponBeforeSubmit()) {
+        return
+      }
+      
       submitting.value = true
       try {
         // 构造提交数据

@@ -133,7 +133,7 @@ const handleLogin = async () => {
           await userStore.getUserInfo()
           // 根据用户角色跳转到不同页面
           const userInfo = userStore.userInfo
-          if (userInfo.roleName === '管理员') {
+          if (userInfo.roles && userInfo.roles.includes('admin')) {
             router.push('/dashboard')
           } else {
             router.push('/home')

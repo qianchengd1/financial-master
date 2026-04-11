@@ -104,21 +104,9 @@ const route = useRoute()
 const userStore = useUserStore()
 const userInfo = ref({})
 
-// 定义不需要管理端布局的路由
-const noAdminLayoutRoutes = [
-  '/',
-  '/user-login',
-  '/admin-login',
-  '/login',
-  '/home',
-  '/booking',
-  '/my-orders',
-  '/profile'
-]
-
 // 计算是否使用管理端布局
 const isAdminLayout = computed(() => {
-  return !noAdminLayoutRoutes.includes(route.path)
+  return route.meta.role === 'admin'
 })
 
 onMounted(() => {

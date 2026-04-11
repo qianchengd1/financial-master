@@ -42,6 +42,9 @@ public class ClientController {
     @Autowired
     private ICouponService couponService;
 
+    @Autowired
+    private IUserCouponService userCouponService;
+
     /**
      * 首页聚合数据
      */
@@ -93,8 +96,42 @@ public class ClientController {
         order.setCreateTime(LocalDateTime.now());
         order.setUpdateTime(LocalDateTime.now());
         
+        // 验证预约日期是否有效
+        if (order.getPickingDate() == null) {
+            return Result.fail("请选择采摘日期");
+        }
+        
+        // 获取该日期的预约配置
+        Schedule schedule = scheduleService.getOne(new QueryWrapper<Schedule>()
+                .eq("date", order.getPickingDate())
+                .eq("status", 1));
+        
+        if (schedule == null) {
+            return Result.fail("该日期不可预约或已关闭");
+        }
+        
+        // 检查预约人数是否超过最大容量
+        if (order.getPersons() > schedule.getMaxCapacity()) {
+            return Result.fail("预约人数超过当日最大容量" + schedule.getMaxCapacity() + "人");
+        }
+        
+        // 检查当前已预约人数是否已满
+        if (schedule.getBookedCount() + order.getPersons() > schedule.getMaxCapacity()) {
+            return Result.fail("该日期剩余可预约名额不足，当前已预约" + schedule.getBookedCount() + "人，最大容量" + schedule.getMaxCapacity() + "人");
+        }
+        
         // 处理优惠券
-if (order.getCouponId() != null) {
+        if (order.getCouponId() != null) {
+            // 检查用户是否拥有该优惠券
+            UserCoupon userCoupon = userCouponService.getOne(new QueryWrapper<UserCoupon>()
+                    .eq("user_id", order.getUserId())
+                    .eq("coupon_id", order.getCouponId())
+                    .eq("status", 0)); // 未使用状态
+            
+            if (userCoupon == null) {
+                return Result.fail("您没有该优惠券或优惠券已使用");
+            }
+            
             Coupon coupon = couponService.getById(order.getCouponId());
             if (coupon == null) {
                 return Result.fail("优惠券不存在");
@@ -113,7 +150,7 @@ if (order.getCouponId() != null) {
             
             // 检查订单金额是否满足最低要求
             if (order.getTotalAmount().compareTo(coupon.getMinOrderAmount()) < 0) {
-                return Result.fail("订单金额不满足优惠券使用条件");
+                return Result.fail("订单金额不满足优惠券使用条件，最低需满" + coupon.getMinOrderAmount() + "元");
             }
             
             // 计算优惠金额
@@ -136,16 +173,24 @@ if (order.getCouponId() != null) {
             }
             order.setPaidAmount(paidAmount);
             
-            // 更新优惠券使用数量
-            coupon.setUsedCount(coupon.getUsedCount() + 1);
-            couponService.updateById(coupon);
+            // 标记用户优惠券为已使用
+            userCoupon.setStatus(1); // 已使用
+            userCoupon.setUseTime(now);
+            userCoupon.setOrderId(order.getId());
+            userCouponService.updateById(userCoupon);
         } else {
             // 没有使用优惠券，实付金额等于订单金额
             order.setPaidAmount(order.getTotalAmount());
         }
         
         boolean success = orderService.save(order);
-        return success ? Result.success(order.getOrderNo()) : Result.fail("预约失败");
+        if (success) {
+            // 更新预约配置中的已预约人数
+            schedule.setBookedCount(schedule.getBookedCount() + order.getPersons());
+            scheduleService.updateById(schedule);
+            return Result.success(order.getOrderNo());
+        }
+        return Result.fail("预约失败");
     }
 
     /**
@@ -175,6 +220,18 @@ if (order.getCouponId() != null) {
         }
         
         return Result.success(result);
+    }
+
+    /**
+     * 水果详情
+     */
+    @GetMapping("/fruit/{id}")
+    public Result<Fruit> getFruitDetail(@PathVariable Long id) {
+        Fruit fruit = fruitService.getById(id);
+        if (fruit == null) {
+            return Result.fail("水果不存在");
+        }
+        return Result.success(fruit);
     }
 
     /**
@@ -235,6 +292,162 @@ if (order.getCouponId() != null) {
     }
 
     /**
+     * 获取我的优惠券列表
+     */
+    @GetMapping("/coupon/my")
+    public Result<List<Map<String, Object>>> getMyCoupons(@RequestParam Integer userId) {
+        LocalDateTime now = LocalDateTime.now();
+        
+        // 查询用户的所有优惠券
+        List<UserCoupon> userCoupons = userCouponService.list(new QueryWrapper<UserCoupon>()
+                .eq("user_id", userId)
+                .orderByDesc("create_time"));
+        
+        List<Map<String, Object>> result = new java.util.ArrayList<>();
+        
+        for (UserCoupon userCoupon : userCoupons) {
+            Coupon coupon = couponService.getById(userCoupon.getCouponId());
+            if (coupon == null) {
+                continue;
+            }
+            
+            Map<String, Object> couponData = new HashMap<>();
+            couponData.put("id", userCoupon.getId());
+            couponData.put("couponId", coupon.getId());
+            couponData.put("name", coupon.getName());
+            couponData.put("type", coupon.getType());
+            couponData.put("amount", coupon.getAmount());
+            couponData.put("discount", coupon.getDiscount());
+            couponData.put("minOrderAmount", coupon.getMinOrderAmount());
+            couponData.put("minAmount", coupon.getMinOrderAmount());
+            couponData.put("startTime", coupon.getStartTime());
+            couponData.put("endTime", coupon.getEndTime());
+            couponData.put("status", userCoupon.getStatus());
+            couponData.put("useTime", userCoupon.getUseTime());
+            couponData.put("createTime", userCoupon.getCreateTime());
+            
+            // 检查是否过期
+            if (userCoupon.getStatus() == 0 && now.isAfter(coupon.getEndTime())) {
+                couponData.put("status", 2); // 标记为已过期
+            }
+            
+            result.add(couponData);
+        }
+        
+        return Result.success(result);
+    }
+
+    /**
+     * 获取可领取的优惠券列表
+     */
+    @GetMapping("/coupon/claimable")
+    public Result<List<Map<String, Object>>> getClaimableCoupons(@RequestParam(required = false) Integer userId) {
+        LocalDateTime now = LocalDateTime.now();
+        
+        // 查询所有可领取的优惠券
+        List<Coupon> coupons = couponService.list(new QueryWrapper<Coupon>()
+                .eq("status", 1) // 启用状态
+                .le("start_time", now) // 已开始
+                .ge("end_time", now) // 未过期
+                .orderByDesc("create_time"));
+        
+        List<Map<String, Object>> result = new java.util.ArrayList<>();
+        
+        for (Coupon coupon : coupons) {
+            Map<String, Object> couponData = new HashMap<>();
+            couponData.put("id", coupon.getId());
+            couponData.put("name", coupon.getName());
+            couponData.put("type", coupon.getType());
+            couponData.put("amount", coupon.getAmount());
+            couponData.put("discount", coupon.getDiscount());
+            couponData.put("minOrderAmount", coupon.getMinOrderAmount());
+            couponData.put("minAmount", coupon.getMinOrderAmount());
+            couponData.put("startTime", coupon.getStartTime());
+            couponData.put("endTime", coupon.getEndTime());
+            couponData.put("totalCount", coupon.getTotalCount());
+            couponData.put("usedCount", coupon.getUsedCount());
+            
+            // 计算剩余数量
+            int remainingCount = coupon.getTotalCount() - coupon.getUsedCount();
+            couponData.put("remainingCount", remainingCount);
+            
+            // 如果提供了userId，检查用户是否已领取
+            if (userId != null) {
+                long userCouponCount = userCouponService.count(new QueryWrapper<UserCoupon>()
+                        .eq("user_id", userId)
+                        .eq("coupon_id", coupon.getId()));
+                couponData.put("claimed", userCouponCount > 0);
+            } else {
+                couponData.put("claimed", false);
+            }
+            
+            result.add(couponData);
+        }
+        
+        return Result.success(result);
+    }
+
+    /**
+     * 领取优惠券
+     */
+    @PostMapping("/coupon/claim")
+    public Result<String> claimCoupon(@RequestBody Map<String, Object> params) {
+        Integer userId = (Integer) params.get("userId");
+        Long couponId = ((Number) params.get("couponId")).longValue();
+        
+        if (userId == null || couponId == null) {
+            return Result.fail("参数不完整");
+        }
+        
+        // 检查优惠券是否存在
+        Coupon coupon = couponService.getById(couponId);
+        if (coupon == null) {
+            return Result.fail("优惠券不存在");
+        }
+        
+        // 检查优惠券状态
+        if (coupon.getStatus() != 1) {
+            return Result.fail("优惠券已停用");
+        }
+        
+        // 检查优惠券有效期
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isBefore(coupon.getStartTime()) || now.isAfter(coupon.getEndTime())) {
+            return Result.fail("优惠券不在领取时间内");
+        }
+        
+        // 检查是否已领完
+        if (coupon.getUsedCount() >= coupon.getTotalCount()) {
+            return Result.fail("优惠券已领完");
+        }
+        
+        // 检查用户是否已领取
+        long userCouponCount = userCouponService.count(new QueryWrapper<UserCoupon>()
+                .eq("user_id", userId)
+                .eq("coupon_id", couponId));
+        if (userCouponCount > 0) {
+            return Result.fail("您已领取过该优惠券");
+        }
+        
+        // 创建用户优惠券记录
+        UserCoupon userCoupon = new UserCoupon();
+        userCoupon.setUserId(userId);
+        userCoupon.setCouponId(couponId);
+        userCoupon.setStatus(0); // 未使用
+        userCoupon.setCreateTime(now);
+        
+        boolean success = userCouponService.save(userCoupon);
+        if (success) {
+            // 更新优惠券使用数量
+            coupon.setUsedCount(coupon.getUsedCount() + 1);
+            couponService.updateById(coupon);
+            return Result.success("领取成功");
+        }
+        
+        return Result.fail("领取失败");
+    }
+
+    /**
      * 提交评价
      */
     @PostMapping("/comment/submit")
@@ -275,5 +488,61 @@ if (order.getCouponId() != null) {
         
         boolean success = orderService.updateById(order);
         return success ? Result.success("支付成功") : Result.fail("支付失败");
+    }
+
+    /**
+     * 取消订单
+     */
+    @PostMapping("/order/cancel")
+    public Result<String> cancelOrder(@RequestBody Map<String, Object> params) {
+        Integer orderId = (Integer) params.get("orderId");
+        String cancelReason = (String) params.get("cancelReason");
+        
+        if (orderId == null) {
+            return Result.fail("订单ID不能为空");
+        }
+
+        PickingOrder order = orderService.getById(orderId);
+        if (order == null) {
+            return Result.fail("订单不存在");
+        }
+
+        // 只有待支付、已支付待确认、已确认的订单可以取消
+        if (order.getStatus() != 0 && order.getStatus() != 1 && order.getStatus() != 2) {
+            return Result.fail("该订单状态不允许取消");
+        }
+
+        // 更新订单状态为已取消
+        order.setStatus(4);
+        order.setCancelTime(LocalDateTime.now());
+        order.setCancelReason(cancelReason != null ? cancelReason : "用户主动取消");
+        order.setUpdateTime(LocalDateTime.now());
+        
+        boolean success = orderService.updateById(order);
+        
+        if (success) {
+            // 恢复预约配置中的已预约人数
+            if (order.getPickingDate() != null) {
+                Schedule schedule = scheduleService.getOne(new QueryWrapper<Schedule>()
+                        .eq("date", order.getPickingDate()));
+                if (schedule != null && schedule.getBookedCount() >= order.getPersons()) {
+                    schedule.setBookedCount(schedule.getBookedCount() - order.getPersons());
+                    scheduleService.updateById(schedule);
+                }
+            }
+            
+            // 如果使用了优惠券，恢复优惠券使用数量
+            if (order.getCouponId() != null) {
+                Coupon coupon = couponService.getById(order.getCouponId());
+                if (coupon != null && coupon.getUsedCount() > 0) {
+                    coupon.setUsedCount(coupon.getUsedCount() - 1);
+                    couponService.updateById(coupon);
+                }
+            }
+            
+            return Result.success("订单取消成功");
+        }
+        
+        return Result.fail("订单取消失败");
     }
 }

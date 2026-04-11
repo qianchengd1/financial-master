@@ -4,7 +4,6 @@ import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fms.common.vo.Result;
-import com.fms.sys.entity.Goal;
 import com.fms.sys.entity.Notice;
 import com.fms.sys.entity.User;
 import com.fms.sys.service.INoticeService;
@@ -22,8 +21,8 @@ import java.util.Map;
  *  前端控制器
  * </p>
  *
- * @author Jinfeng
- * @since 2023-03-18
+ * @author zhurui
+ * @since 2026-03-05
  */
 @RestController
 @RequestMapping("/notice")

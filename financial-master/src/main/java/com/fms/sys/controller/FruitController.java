@@ -94,4 +94,16 @@ public class FruitController {
         boolean success = fruitService.updateById(existFruit);
         return success ? Result.success("更新成功") : Result.fail("更新失败");
     }
+    
+    /**
+     * 根据ID获取水果详情
+     */
+    @GetMapping("/{id}")
+    public Result<Fruit> getFruitById(@PathVariable Long id) {
+        Fruit fruit = fruitService.getById(id);
+        if (fruit == null) {
+            return Result.fail("水果不存在");
+        }
+        return Result.success(fruit);
+    }
 }

@@ -96,8 +96,19 @@
         <el-form-item label="描述" prop="description">
           <el-input v-model="fruitForm.description" type="textarea" :rows="3" placeholder="请输入水果描述"></el-input>
         </el-form-item>
-        <el-form-item label="图片地址" prop="imageUrl">
-          <el-input v-model="fruitForm.imageUrl" placeholder="请输入图片地址"></el-input>
+        <el-form-item label="水果图片" prop="imageUrl">
+          <el-upload
+           class="avatar-uploader"
+           action="/api/common/upload"
+           :show-file-list="false"
+           :on-success="handleAvatarSuccess"
+           :on-error="handleAvatarError"
+           :before-upload="beforeAvatarUpload"
+           :timeout="300000" <!-- 5分钟超时 -->
+         >
+            <img v-if="fruitForm.imageUrl" :src="fruitForm.imageUrl" class="avatar" />
+            <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+          </el-upload>
         </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-radio-group v-model="fruitForm.status">
@@ -167,6 +178,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
 import { getFruitList, addFruit, updateFruit, deleteFruit, updateStock, updatePrice } from '../../api/fruit'
 
 const loading = ref(false)
@@ -414,6 +426,42 @@ const handlePriceSubmit = async () => {
   }
 }
 
+// 图片上传成功回调
+const handleAvatarSuccess = (response) => {
+  if (response.code === 20000) {
+    fruitForm.imageUrl = response.data
+    ElMessage.success('图片上传成功')
+  } else {
+    ElMessage.error(response.message || '图片上传失败')
+  }
+}
+
+// 图片上传失败回调
+const handleAvatarError = (error, file, fileList) => {
+  console.error('图片上传失败:', error)
+  ElMessage.error('图片上传失败: ' + (error.message || '未知错误'))
+}
+
+// 图片上传前校验
+const beforeAvatarUpload = (file) => {
+  console.log('beforeAvatarUpload called with file:', file)
+  // 更严格的类型检查
+  const isJPG = (file.type && (file.type === 'image/jpeg' || file.type === 'image/png')) || false
+  const isLt10M = (file.size && file.size / 1024 / 1024 < 10) || false
+  
+  console.log('File type:', file.type, 'Size:', file.size, 'isJPG:', isJPG, 'isLt10M:', isLt10M)
+
+  if (!isJPG) {
+    ElMessage.error('上传图片只能是 JPG/PNG 格式!')
+    return false
+  }
+  if (!isLt10M) {
+    ElMessage.error('上传图片大小不能超过 10MB!')
+    return false
+  }
+  return true
+}
+
 onMounted(() => {
   loadFruitList()
 })
@@ -424,5 +472,32 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.avatar-uploader .avatar {
+  width: 178px;
+  height: 178px;
+  display: block;
+}
+
+.avatar-uploader .el-upload {
+  border: 1px dashed var(--el-border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: var(--el-transition-duration-fast);
+}
+
+.avatar-uploader .el-upload:hover {
+  border-color: var(--el-color-primary);
+}
+
+.el-icon.avatar-uploader-icon {
+  font-size: 28px;
+  color: #8c939d;
+  width: 178px;
+  height: 178px;
+  text-align: center;
 }
 </style>

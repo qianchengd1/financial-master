@@ -10,8 +10,8 @@ import java.util.Map;
  *  服务类
  * </p>
  *
- * @author Jinfeng
- * @since 2023-02-24
+ * @author zhurui
+ * @since 2026-03-05
  */
 public interface IUserService extends IService<User> {
 
@@ -20,4 +20,8 @@ public interface IUserService extends IService<User> {
     Map<String, Object> getUserInfo(String token);
 
     void logout(String token);
+
+    void addUser(User user);
+
+    void updateUser(User user);
 }

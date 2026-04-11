@@ -10,8 +10,8 @@ import java.util.List;
  *  Mapper 接口
  * </p>
  *
- * @author Jinfeng
- * @since 2023-02-24
+ * @author zhurui
+ * @since 2026-03-05
  */
 public interface UserMapper extends BaseMapper<User> {
      public List<String> getRoleNameByUserId(Integer userId);
