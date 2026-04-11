@@ -47,9 +47,10 @@ public class ReportController {
 
             // 查询当天的收入 (从PickingOrder)
             QueryWrapper<PickingOrder> incomeWrapper = new QueryWrapper<>();
+            incomeWrapper.eq("deleted", 0);
             incomeWrapper.apply("DATE(create_time) = {0}", dateStr);
             // 假设状态为2的订单是有效收入 (已确认)
-            incomeWrapper.ge("status", 2); 
+            incomeWrapper.ge("status", 2);
             List<PickingOrder> orders = orderService.list(incomeWrapper);
             BigDecimal dailyIncome = orders.stream()
                     .map(PickingOrder::getTotalAmount)
@@ -92,6 +93,7 @@ public class ReportController {
             dateList.add(dateStr);
 
             QueryWrapper<PickingOrder> wrapper = new QueryWrapper<>();
+            wrapper.eq("deleted", 0);
             wrapper.apply("DATE(create_time) = {0}", dateStr);
             List<PickingOrder> orders = orderService.list(wrapper);
             

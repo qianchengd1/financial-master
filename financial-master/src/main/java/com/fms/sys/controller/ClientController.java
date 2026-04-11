@@ -203,6 +203,7 @@ public class ClientController {
                                                   @RequestParam(required = false) Integer status) {
         Page<PickingOrder> page = new Page<>(current, size);
         QueryWrapper<PickingOrder> wrapper = new QueryWrapper<>();
+        wrapper.eq("deleted", 0);
         wrapper.eq("user_id", userId);
         if (status != null) {
             wrapper.eq("status", status);

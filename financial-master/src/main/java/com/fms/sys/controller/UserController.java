@@ -70,8 +70,9 @@ public class UserController {
                                               @RequestParam(value = "pageNo") Long pageNo,
                                               @RequestParam(value = "pageSize") Long pageSize){
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(StringUtils.hasLength(username),User::getUsername,username);
-        wrapper.eq(StringUtils.hasLength(phone),User::getPhone,phone);
+        wrapper.eq(User::getDeleted, 0);
+        wrapper.like(StringUtils.hasLength(username),User::getUsername,username);
+        wrapper.like(StringUtils.hasLength(phone),User::getPhone,phone);
         wrapper.orderByDesc(User::getId);//用户ID降序排序
 
         Page<User> page = new Page<>(pageNo,pageSize);

@@ -33,10 +33,32 @@ public class CommentController {
     @GetMapping("/list")
     public Result<Page<Comment>> list(@RequestParam(defaultValue = "1") Integer current,
                                       @RequestParam(defaultValue = "10") Integer size,
+                                      @RequestParam(required = false) String userName,
+                                      @RequestParam(required = false) Integer rating,
                                       @RequestParam(required = false) Integer status) {
         Page<Comment> page = new Page<>(current, size);
         QueryWrapper<Comment> wrapper = new QueryWrapper<>();
         wrapper.eq("deleted", 0);
+        
+        // 根据用户名模糊匹配 - 需要关联用户表查询
+        if (userName != null && !userName.trim().isEmpty()) {
+            // 先查询匹配用户名的用户ID列表
+            QueryWrapper<User> userWrapper = new QueryWrapper<>();
+            userWrapper.like("username", userName);
+            java.util.List<User> users = userService.list(userWrapper);
+            if (users.isEmpty()) {
+                // 没有匹配的用户，返回空结果
+                return Result.success(page);
+            }
+            java.util.List<Integer> userIds = users.stream()
+                .map(User::getId)
+                .collect(java.util.stream.Collectors.toList());
+            wrapper.in("user_id", userIds);
+        }
+        
+        if (rating != null) {
+            wrapper.eq("rating", rating);
+        }
         if (status != null) {
             wrapper.eq("status", status);
         }

@@ -23,11 +23,20 @@ public class CouponController {
     @GetMapping("/list")
     public Result<Page<Coupon>> list(@RequestParam(defaultValue = "1") Integer current,
                                      @RequestParam(defaultValue = "10") Integer size,
-                                     @RequestParam(required = false) Integer type) {
+                                     @RequestParam(required = false) String name,
+                                     @RequestParam(required = false) Integer type,
+                                     @RequestParam(required = false) Integer status) {
         Page<Coupon> page = new Page<>(current, size);
         QueryWrapper<Coupon> wrapper = new QueryWrapper<>();
+        wrapper.eq("deleted", 0);
+        if (name != null && !name.trim().isEmpty()) {
+            wrapper.like("name", name);
+        }
         if (type != null) {
             wrapper.eq("type", type);
+        }
+        if (status != null) {
+            wrapper.eq("status", status);
         }
         wrapper.orderByDesc("create_time");
         Page<Coupon> result = couponService.page(page, wrapper);

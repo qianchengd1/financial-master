@@ -21,14 +21,27 @@ public class FruitController {
      * 水果列表（分页）
      */
     @GetMapping("/list")
-    public Result<Page<Fruit>> list(@RequestParam(defaultValue = "1") Integer current,
-                                     @RequestParam(defaultValue = "10") Integer size,
-                                     @RequestParam(required = false) String name) {
+    public Result<Page<Fruit>> list(
+            @RequestParam(defaultValue = "1") Integer current,
+            @RequestParam(defaultValue = "10") Integer size,
+            @RequestParam(required = false) String name,
+            // 👇 只改这一行！！！
+            @RequestParam(required = false) Integer status
+    ) {
         Page<Fruit> page = new Page<>(current, size);
         QueryWrapper<Fruit> wrapper = new QueryWrapper<>();
+        wrapper.eq("deleted", 0);
+
         if (name != null && !name.isEmpty()) {
             wrapper.like("name", name);
         }
+
+
+        // 👇 这里判断也改一下（null代表不传，0/1正常生效）
+        if (status != null) {
+            wrapper.eq("status", status);
+        }
+
         wrapper.orderByDesc("create_time");
         Page<Fruit> result = fruitService.page(page, wrapper);
         return Result.success(result);

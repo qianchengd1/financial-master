@@ -9,7 +9,9 @@ export function getOrderList(params) {
       current: params.pageNo,
       size: params.pageSize,
       orderNo: params.orderNo,
-      status: params.status
+      contactName: params.contactName,
+      status: params.status,
+      pickingDate: params.pickingDate
     }
   })
 }

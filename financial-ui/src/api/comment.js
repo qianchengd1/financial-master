@@ -8,6 +8,8 @@ export function getCommentList(params) {
     params: {
       current: params.pageNo,
       size: params.pageSize,
+      userName: params.userName,
+      rating: params.rating,
       status: params.status
     }
   })

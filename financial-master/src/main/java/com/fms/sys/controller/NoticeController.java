@@ -38,6 +38,7 @@ public class NoticeController {
                                                     @RequestParam(value = "pageNo") Long pageNo,
                                                     @RequestParam(value = "pageSize") Long pageSize){
         LambdaQueryWrapper<Notice> wrapper = new LambdaQueryWrapper<>();
+//        wrapper.eq("deleted", 0);
         wrapper.eq(StringUtils.hasLength(theme),Notice::getTheme,theme);
 
         Page<Notice> page = new Page<>(pageNo,pageSize);

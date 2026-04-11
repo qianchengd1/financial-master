@@ -44,12 +44,14 @@ public class DashboardController {
 
         // 1. 今日订单数
         QueryWrapper<PickingOrder> orderWrapper = new QueryWrapper<>();
+        orderWrapper.eq("deleted", 0);
         orderWrapper.apply("DATE(create_time) = {0}", today);
         long todayOrders = orderService.count(orderWrapper);
         result.put("todayOrders", todayOrders);
 
         // 2. 今日收入（已支付/已完成订单）
         List<PickingOrder> todayPaidOrders = orderService.list(new QueryWrapper<PickingOrder>()
+                .eq("deleted", 0)
                 .apply("DATE(create_time) = {0}", today)
                 .ge("status", 1));
         
@@ -86,6 +88,7 @@ public class DashboardController {
             String dateStr = date.format(formatter);
             
             QueryWrapper<PickingOrder> wrapper = new QueryWrapper<>();
+            wrapper.eq("deleted", 0);
             wrapper.apply("DATE(create_time) = {0}", dateStr);
             long count = orderService.count(wrapper);
             
@@ -114,6 +117,7 @@ public class DashboardController {
     @GetMapping("/recent-orders")
     public Result<List<PickingOrder>> getRecentOrders() {
         QueryWrapper<PickingOrder> wrapper = new QueryWrapper<>();
+        wrapper.eq("deleted", 0);
         wrapper.orderByDesc("create_time");
         wrapper.last("LIMIT 5");
         List<PickingOrder> orders = orderService.list(wrapper);
@@ -126,6 +130,7 @@ public class DashboardController {
     @GetMapping("/recent-comments")
     public Result<List<Comment>> getRecentComments() {
         QueryWrapper<Comment> wrapper = new QueryWrapper<>();
+        wrapper.eq("deleted", 0);
         wrapper.orderByDesc("create_time");
         wrapper.last("LIMIT 5");
         List<Comment> comments = commentService.list(wrapper);

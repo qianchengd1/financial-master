@@ -8,7 +8,8 @@ export function getActivityList(params) {
     params: {
       current: params.pageNo,
       size: params.pageSize,
-      type: params.type
+      title: params.title,
+      status: params.status
     }
   })
 }

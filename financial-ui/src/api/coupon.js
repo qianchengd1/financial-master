@@ -8,7 +8,9 @@ export function getCouponList(params) {
     params: {
       current: params.pageNo,
       size: params.pageSize,
-      name: params.name
+      name: params.name,
+      type: params.type,
+      status: params.status
     }
   })
 }

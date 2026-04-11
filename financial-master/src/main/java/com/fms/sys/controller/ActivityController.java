@@ -23,11 +23,16 @@ public class ActivityController {
     @GetMapping("/list")
     public Result<Page<Activity>> list(@RequestParam(defaultValue = "1") Integer current,
                                        @RequestParam(defaultValue = "10") Integer size,
-                                       @RequestParam(required = false) Integer type) {
+                                       @RequestParam(required = false) String title,
+                                       @RequestParam(required = false) Integer status) {
         Page<Activity> page = new Page<>(current, size);
         QueryWrapper<Activity> wrapper = new QueryWrapper<>();
-        if (type != null) {
-            wrapper.eq("type", type);
+        wrapper.eq("deleted", 0);
+        if (title != null && !title.trim().isEmpty()) {
+            wrapper.like("title", title);
+        }
+        if (status != null) {
+            wrapper.eq("status", status);
         }
         wrapper.orderByDesc("create_time");
         Page<Activity> result = activityService.page(page, wrapper);

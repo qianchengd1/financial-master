@@ -23,11 +23,24 @@ public class OrderController {
     @GetMapping("/list")
     public Result<Page<PickingOrder>> list(@RequestParam(defaultValue = "1") Integer current,
                                            @RequestParam(defaultValue = "10") Integer size,
-                                           @RequestParam(required = false) String orderNo) {
+                                           @RequestParam(required = false) String orderNo,
+                                           @RequestParam(required = false) String contactName,
+                                           @RequestParam(required = false) Integer status,
+                                           @RequestParam(required = false) String pickingDate) {
         Page<PickingOrder> page = new Page<>(current, size);
         QueryWrapper<PickingOrder> wrapper = new QueryWrapper<>();
+        wrapper.eq("deleted", 0);
         if (orderNo != null && !orderNo.isEmpty()) {
             wrapper.like("order_no", orderNo);
+        }
+        if (contactName != null && !contactName.isEmpty()) {
+            wrapper.like("contact_name", contactName);
+        }
+        if (status != null) {
+            wrapper.eq("status", status);
+        }
+        if (pickingDate != null && !pickingDate.isEmpty()) {
+            wrapper.eq("picking_date", pickingDate);
         }
         wrapper.orderByDesc("create_time");
         Page<PickingOrder> result = orderService.page(page, wrapper);

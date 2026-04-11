@@ -26,6 +26,8 @@ spring:
 logging:
   level:
     com.fms: debug
+    com.baomidou.mybatisplus.core: DEBUG
+    org.apache.ibatis: DEBUG
 
 mybatis-plus:
   global-config:
