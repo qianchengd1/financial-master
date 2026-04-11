@@ -84,7 +84,7 @@
             <span class="coupon-discount">-¥{{ discountAmount }}</span>
           </div>
           <div class="coupon-placeholder" v-else>
-            <span>{{ availableCoupons.length > 0 ? `${availableCoupons.length}张可用` : '暂无可用优惠券' }}</span>
+            <span>{{ availableCoupons && availableCoupons.length > 0 ? `${availableCoupons.length}张可用` : '暂无可用优惠券' }}</span>
           </div>
           <el-icon><ArrowRight /></el-icon>
         </div>

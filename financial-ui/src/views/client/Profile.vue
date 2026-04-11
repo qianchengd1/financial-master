@@ -168,6 +168,7 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '../../store/user'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { updateUserInfo } from '../../api/user'
+import { getMyCoupons } from '../../api/client'
 import {
   ArrowLeft, ArrowRight, Setting, Wallet, Clock,
   ChatDotSquare, Service, Calendar, Ticket,
@@ -186,10 +187,21 @@ const availableCouponCount = ref(0)
 
 // 获取可用优惠券数量
 const loadAvailableCouponCount = async () => {
+  if (!userStore.userInfo?.id) {
+    availableCouponCount.value = 0
+    return
+  }
+  
   try {
-    // 这里应该调用API获取实际的优惠券数量
-    // 暂时使用模拟数据
-    availableCouponCount.value = 2
+    const res = await getMyCoupons(userStore.userInfo.id)
+    if (res.code === 20000) {
+      const allCoupons = res.data || []
+      // 筛选可用优惠券：状态为未使用(status=0)且未过期
+      const now = new Date()
+      availableCouponCount.value = allCoupons.filter(c =>
+        c.status === 0 && new Date(c.endTime) > now
+      ).length
+    }
   } catch (error) {
     console.error('获取优惠券数量失败:', error)
     availableCouponCount.value = 0
