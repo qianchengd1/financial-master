@@ -110,13 +110,23 @@ const isAdminLayout = computed(() => {
 })
 
 onMounted(() => {
-  // 获取用户信息
-  userInfo.value = userStore.userInfo || {}
+  // 如果有token，自动获取用户信息
+  if (userStore.token) {
+    userStore.getUserInfo().then(() => {
+      userInfo.value = userStore.userInfo || {}
+    })
+  } else {
+    // 没有token，使用本地存储的用户信息（可能不完整）
+    userInfo.value = userStore.userInfo || {}
+  }
 })
 
 // 监听路由变化更新用户信息
 watch(() => route.path, () => {
-  userInfo.value = userStore.userInfo || {}
+  // 只有在有token的情况下才更新用户信息
+  if (userStore.token) {
+    userInfo.value = userStore.userInfo || {}
+  }
 })
 
 const logout = () => {

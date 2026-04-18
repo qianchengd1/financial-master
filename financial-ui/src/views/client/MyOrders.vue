@@ -247,6 +247,13 @@ const pagination = ref({
   total: 0
 })
 
+// 从路由查询参数中获取状态筛选
+const route = useRouter()
+const statusParam = route.currentRoute.value.query.status
+if (statusParam !== undefined) {
+  activeStatus.value = parseInt(statusParam)
+}
+
 // 评价相关
 const commentDialogVisible = ref(false)
 const currentOrder = ref(null)

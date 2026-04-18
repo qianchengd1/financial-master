@@ -51,23 +51,23 @@
         <span class="more">全部预约 <el-icon><ArrowRight /></el-icon></span>
       </div>
       <div class="status-grid">
-        <div class="status-item">
+        <div class="status-item" @click="goToOrders(0)">
           <el-icon><Wallet /></el-icon>
           <span>待付款</span>
         </div>
-        <div class="status-item">
+        <div class="status-item" @click="goToOrders(1)">
           <el-icon><Clock /></el-icon>
           <span>待确认</span>
         </div>
-        <div class="status-item">
+        <div class="status-item" @click="goToOrders(2)">
           <el-icon><Calendar /></el-icon>
           <span>待采摘</span>
         </div>
-        <div class="status-item">
+        <div class="status-item" @click="goToOrders(3)">
           <el-icon><ChatDotSquare /></el-icon>
           <span>待评价</span>
         </div>
-        <div class="status-item">
+        <div class="status-item" @click="goToOrders(4)">
           <el-icon><Service /></el-icon>
           <span>退款/售后</span>
         </div>
@@ -302,6 +302,14 @@ const handleLogout = () => {
     await userStore.logout()
     router.push('/')
   }).catch(() => {})
+}
+
+// 跳转到订单列表并筛选状态
+const goToOrders = (status) => {
+  router.push({
+    path: '/my-orders',
+    query: { status }
+  })
 }
 </script>
 

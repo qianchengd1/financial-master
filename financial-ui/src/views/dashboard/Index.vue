@@ -56,6 +56,21 @@
       </el-col>
     </el-row>
 
+    <!-- 图表区域 -->
+    <el-row :gutter="20" style="margin-top: 20px;">
+      <!-- 本周订单趋势 -->
+      <el-col :span="24">
+        <el-card>
+          <template #header>
+            <div class="card-header">
+              <span>本周订单趋势</span>
+            </div>
+          </template>
+          <div ref="weeklyTrendChart" class="chart-container"></div>
+        </el-card>
+      </el-col>
+    </el-row>
+
     <el-row :gutter="20" style="margin-top: 20px;">
       <!-- 最新订单 -->
       <el-col :span="24">
@@ -110,10 +125,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { Document, Money, User, Calendar } from '@element-plus/icons-vue'
-import { getDashboardStats, getRecentOrders, getRecentComments } from '../../api/dashboard'
+import { getDashboardStats, getRecentOrders, getRecentComments, getWeeklyTrend } from '../../api/dashboard'
+import * as echarts from 'echarts'
 
 const router = useRouter()
 
@@ -126,6 +142,8 @@ const stats = reactive({
 
 const recentOrders = ref([])
 const recentComments = ref([])
+const weeklyTrendChart = ref(null)
+let weeklyChartInstance = null
 
 const getStatusType = (status) => {
   const typeMap = {
@@ -157,6 +175,67 @@ const goToComments = () => {
   router.push('/comment')
 }
 
+// 初始化订单状态分布饼图
+const initWeeklyTrendChart = (data) => {
+  if (!weeklyTrendChart.value) return
+  
+  if (weeklyChartInstance) {
+    weeklyChartInstance.dispose()
+  }
+  
+  weeklyChartInstance = echarts.init(weeklyTrendChart.value)
+  
+  const option = {
+    tooltip: {
+      trigger: 'item',
+      formatter: '{a} <br/>{b}: {c} ({d}%)'
+    },
+    legend: {
+      orient: 'vertical',
+      left: 'left',
+      top: 'center'
+    },
+    series: [
+      {
+        name: '订单状态分布',
+        type: 'pie',
+        radius: ['40%', '70%'],
+        avoidLabelOverlap: false,
+        itemStyle: {
+          borderRadius: 10,
+          borderColor: '#fff',
+          borderWidth: 2
+        },
+        label: {
+          show: true,
+          formatter: '{b}: {c} ({d}%)'
+        },
+        emphasis: {
+          label: {
+            show: true,
+            fontSize: '16',
+            fontWeight: 'bold'
+          },
+          itemStyle: {
+            shadowBlur: 10,
+            shadowOffsetX: 0,
+            shadowColor: 'rgba(0, 0, 0, 0.5)'
+          }
+        },
+        data: data
+      }
+    ],
+    color: ['#409eff', '#67c23a', '#e6a23c', '#f56c6c', '#909399']
+  }
+  
+  weeklyChartInstance.setOption(option)
+}
+
+// 窗口大小变化时重新渲染图表
+const handleResize = () => {
+  weeklyChartInstance?.resize()
+}
+
 const loadDashboardData = async () => {
   try {
     // 加载统计数据
@@ -176,6 +255,13 @@ const loadDashboardData = async () => {
     if (commentsRes.code === 20000) {
       recentComments.value = commentsRes.data || []
     }
+
+    // 加载本周订单趋势
+    const trendRes = await getWeeklyTrend()
+    if (trendRes.code === 20000 && trendRes.data) {
+      await nextTick()
+      initWeeklyTrendChart(trendRes.data)
+    }
   } catch (error) {
     console.error('加载仪表盘数据失败:', error)
   }
@@ -183,6 +269,12 @@ const loadDashboardData = async () => {
 
 onMounted(() => {
   loadDashboardData()
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+  weeklyChartInstance?.dispose()
 })
 </script>
 
@@ -231,5 +323,10 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.chart-container {
+  width: 100%;
+  height: 300px;
 }
 </style>

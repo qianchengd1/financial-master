@@ -22,12 +22,15 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/user/register",
                         "/client/home",
                         "/client/fruit/list",
+                        "/client/fruit/*",
                         "/client/activity/list",
                         "/client/coupon/available",
+                        "/client/coupon/claimable",
                         "/client/schedule/available",
                         "/error",
                         "/common/upload",
-                        "/upload/**"
+                        "/upload/**",
+                        "/home"
                 );
     }
 

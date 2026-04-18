@@ -25,25 +25,9 @@ public class FruitController {
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,
             @RequestParam(required = false) String name,
-            // 👇 只改这一行！！！
             @RequestParam(required = false) Integer status
     ) {
-        Page<Fruit> page = new Page<>(current, size);
-        QueryWrapper<Fruit> wrapper = new QueryWrapper<>();
-        wrapper.eq("deleted", 0);
-
-        if (name != null && !name.isEmpty()) {
-            wrapper.like("name", name);
-        }
-
-
-        // 👇 这里判断也改一下（null代表不传，0/1正常生效）
-        if (status != null) {
-            wrapper.eq("status", status);
-        }
-
-        wrapper.orderByDesc("create_time");
-        Page<Fruit> result = fruitService.page(page, wrapper);
+        Page<Fruit> result = fruitService.getFruitList(name, status, current, size);
         return Result.success(result);
     }
 
@@ -83,13 +67,7 @@ public class FruitController {
      */
     @PutMapping("/stock")
     public Result<String> updateStock(@RequestBody Fruit fruit) {
-        Fruit existFruit = fruitService.getById(fruit.getId());
-        if (existFruit == null) {
-            return Result.fail("水果不存在");
-        }
-        existFruit.setStock(fruit.getStock());
-        existFruit.setUpdateTime(LocalDateTime.now());
-        boolean success = fruitService.updateById(existFruit);
+        boolean success = fruitService.updateStock(fruit.getId(), fruit.getStock());
         return success ? Result.success("更新成功") : Result.fail("更新失败");
     }
 
@@ -98,13 +76,7 @@ public class FruitController {
      */
     @PutMapping("/price")
     public Result<String> updatePrice(@RequestBody Fruit fruit) {
-        Fruit existFruit = fruitService.getById(fruit.getId());
-        if (existFruit == null) {
-            return Result.fail("水果不存在");
-        }
-        existFruit.setPrice(fruit.getPrice());
-        existFruit.setUpdateTime(LocalDateTime.now());
-        boolean success = fruitService.updateById(existFruit);
+        boolean success = fruitService.updatePrice(fruit.getId(), fruit.getPrice());
         return success ? Result.success("更新成功") : Result.fail("更新失败");
     }
     
