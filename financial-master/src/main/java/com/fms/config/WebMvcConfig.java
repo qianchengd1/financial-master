@@ -37,7 +37,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry registry) {
         // 使用绝对路径，确保无论从哪个目录启动都能找到图片
-        // 优先检查 financial-master/upload 目录（Maven项目标准结构）
+        // 优先检查 upload 目录（项目标准结构）
         String basePath = System.getProperty("user.dir") + "/upload/";
         java.io.File uploadDir = new java.io.File(basePath);
         if (!uploadDir.exists()) {
