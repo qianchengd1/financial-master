@@ -1,19 +1,19 @@
 package com.fms.sys.service.impl;
 
-import com.fms.common.utils.JwtUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fms.common.utils.JwtUtil;
 import com.fms.sys.entity.User;
 import com.fms.sys.entity.UserRole;
 import com.fms.sys.mapper.UserMapper;
 import com.fms.sys.service.IUserService;
 import com.fms.sys.service.IUserRoleService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.fms.common.utils.JwtUtil;
 import io.jsonwebtoken.Claims;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.HashMap;
 import java.util.List;
@@ -74,9 +74,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 data.put("id", loginUser.getId());
                 data.put("name", loginUser.getUsername());
                 data.put("avatar", loginUser.getAvatar());
+                data.put("phone", loginUser.getPhone());
+                data.put("email", loginUser.getEmail());
 
                 //角色
-                List<String> roleList = ((com.fms.sys.mapper.UserMapper) this.baseMapper).getRoleNameByUserId(loginUser.getId());
+                List<String> roleList = getRoleNamesByUserId(loginUser.getId());
                 data.put("roles", roleList);
                 return data;
             }
@@ -138,6 +140,61 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 }
             }
         }
+    }
+
+    @Override
+    public Page<User> getUserList(String username, String phone, Long pageNo, Long pageSize) {
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getDeleted, 0);
+        wrapper.like(StringUtils.hasLength(username), User::getUsername, username);
+        wrapper.like(StringUtils.hasLength(phone), User::getPhone, phone);
+        wrapper.orderByDesc(User::getId);
+        
+        Page<User> page = new Page<>(pageNo, pageSize);
+        this.page(page, wrapper);
+        
+        // 为每个用户添加角色信息
+        List<User> records = page.getRecords();
+        for (User user : records) {
+            List<String> roleList = getRoleNamesByUserId(user.getId());
+            user.setRoles(roleList);
+        }
+        
+        return page;
+    }
+
+    @Override
+    public List<String> getRoleNamesByUserId(Integer userId) {
+        return ((UserMapper) this.baseMapper).getRoleNameByUserId(userId);
+    }
+
+    @Override
+    @Transactional
+    public boolean register(User user) {
+        // 检查用户名是否已存在
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getUsername, user.getUsername());
+        User existUser = this.getOne(wrapper);
+        if (existUser != null) {
+            return false;
+        }
+        // 设置默认状态
+        user.setStatus(1);
+        this.save(user);
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public boolean updateUserInfo(User user) {
+        // 只能修改基本信息，防止篡改密码和状态等
+        User updateUser = new User();
+        updateUser.setId(user.getId());
+        updateUser.setPhone(user.getPhone());
+        updateUser.setEmail(user.getEmail());
+        updateUser.setAvatar(user.getAvatar());
+        
+        return this.updateById(updateUser);
     }
 
     /**

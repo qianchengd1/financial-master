@@ -64,32 +64,19 @@ public class UserController {
         return Result.success("注销成功");
     }
 
-    @GetMapping ("/list")
-    public Result<Map<String,Object>> getUserList(@RequestParam (value="username",required = false) String username,
-                                              @RequestParam(value = "phone",required = false) String phone,
+    @GetMapping("/list")
+    public Result<Map<String,Object>> getUserList(@RequestParam(value="username", required = false) String username,
+                                              @RequestParam(value = "phone", required = false) String phone,
                                               @RequestParam(value = "pageNo") Long pageNo,
                                               @RequestParam(value = "pageSize") Long pageSize){
-        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(User::getDeleted, 0);
-        wrapper.like(StringUtils.hasLength(username),User::getUsername,username);
-        wrapper.like(StringUtils.hasLength(phone),User::getPhone,phone);
-        wrapper.orderByDesc(User::getId);//用户ID降序排序
-
-        Page<User> page = new Page<>(pageNo,pageSize);
-        userService.page(page,wrapper);
-
-        // 为每个用户添加角色信息
-        List<User> records = page.getRecords();
-        for (User user : records) {
-            List<String> roleList = ((com.fms.sys.mapper.UserMapper) userService.getBaseMapper()).getRoleNameByUserId(user.getId());
-            user.setRoles(roleList);
-        }
-
+        
+        Page<User> page = userService.getUserList(username, phone, pageNo, pageSize);
+        
         Map<String,Object> data = new HashMap<>();
-        data.put("total",page.getTotal());//返回参数，前后端统一名称
-        data.put("rows",records); //返回查询结果集
-
-        return  Result.success(data);
+        data.put("total", page.getTotal());
+        data.put("rows", page.getRecords());
+        
+        return Result.success(data);
     }
 
     @PostMapping
@@ -105,23 +92,18 @@ public class UserController {
      */
     @PostMapping("/register")
     public Result<?> register(@RequestBody User user){
-        // 检查用户名是否已存在
-        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(User::getUsername, user.getUsername());
-        User existUser = userService.getOne(wrapper);
-        if (existUser != null) {
-            return Result.fail(20004, "用户名已存在");
+        boolean success = userService.register(user);
+        if (success) {
+            return Result.success("注册成功");
         }
-        // 设置默认状态
-        user.setStatus(1);
-        userService.save(user);
-        return Result.success("注册成功");
+        return Result.fail(20004, "用户名已存在");
     }
 
-//    修改用户
+    /**
+     * 修改用户信息（包括角色）
+     */
     @PutMapping
     public Result<?> updateUser(@RequestBody User user){
-        user.setPassword(null);
         userService.updateUser(user);
         return Result.success("修改用户成功");
     }
@@ -151,15 +133,11 @@ public class UserController {
      */
     @PutMapping("/info")
     public Result<?> updateInfo(@RequestBody User user){
-        // 只能修改基本信息，防止篡改密码和状态等
-        User updateUser = new User();
-        updateUser.setId(user.getId());
-        updateUser.setPhone(user.getPhone());
-        updateUser.setEmail(user.getEmail());
-        updateUser.setAvatar(user.getAvatar());
-        
-        userService.updateById(updateUser);
-        return Result.success("修改个人信息成功");
+        boolean success = userService.updateUserInfo(user);
+        if (success) {
+            return Result.success("修改个人信息成功");
+        }
+        return Result.fail("修改个人信息失败");
     }
 
 

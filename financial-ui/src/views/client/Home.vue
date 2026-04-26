@@ -137,10 +137,24 @@
             >
               <div class="coupon-left">
                 <div class="coupon-value">
-                  <span class="symbol" v-if="coupon.type === 1">¥</span>
-                  <span class="amount">{{ coupon.type === 1 ? coupon.amount : (coupon.discount ? (coupon.discount * 10).toFixed(1) + '折' : '-') }}</span>
+                  <span class="symbol" v-if="coupon.type === 1 && coupon.amount">¥</span>
+                  <span class="amount">{{
+                    coupon.type === 1
+                      ? (coupon.amount && coupon.minOrderAmount
+                          ? `满${coupon.minOrderAmount}减${coupon.amount}元`
+                          : '无门槛')
+                      : (coupon.discount
+                          ? (coupon.discount < 1
+                              ? (coupon.discount * 10).toFixed(1) + '折'
+                              : coupon.discount + '折')
+                          : '-')
+                  }}</span>
                 </div>
-                <div class="coupon-condition">满{{ coupon.minOrderAmount }}可用</div>
+                <div class="coupon-condition">{{
+                  coupon.minOrderAmount && coupon.minOrderAmount > 0
+                    ? `满${coupon.minOrderAmount}可用`
+                    : '无门槛'
+                }}</div>
               </div>
               <div class="coupon-right">
                 <div class="coupon-name">{{ coupon.name }}</div>
@@ -209,7 +223,6 @@
               {{ currentCategory ? (currentCategory === '水果' ? '当季鲜果' : (currentCategory === '蔬菜' ? '时令蔬菜' : '全部商品')) : '全部商品' }}
               <span class="subtitle">{{ currentCategory ? (currentCategory === '水果' ? 'Fresh Fruits' : (currentCategory === '蔬菜' ? 'Seasonal Vegetables' : 'All Products')) : 'All Products' }}</span>
             </h2>
-            <div class="more-link" @click="fetchFruitList">刷新列表 <el-icon><Refresh /></el-icon></div>
           </div>
           
           <div class="fruit-list-grid">
@@ -942,96 +955,115 @@ const handleProfileClick = () => {
 /* 优惠券列表 */
 .coupon-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+  margin-top: 16px;
 }
 
 .coupon-card {
   background: white;
-  border-radius: 12px;
+  border-radius: 16px;
   display: flex;
+  flex-direction: column;
   overflow: hidden;
   position: relative;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
-  border: 1px solid #ff6b00;
-  transition: all 0.3s;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border: none;
+  transition: all 0.3s ease;
+  height: 100%;
 }
 
 .coupon-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 5px 15px rgba(255, 107, 0, 0.2);
+  transform: translateY(-5px);
+  box-shadow: 0 8px 25px rgba(255, 107, 0, 0.15);
 }
 
 .coupon-left {
-  width: 100px;
   background: linear-gradient(135deg, #ff9a00 0%, #ff6b00 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 15px 10px;
+  padding: 20px 16px;
   color: white;
+  text-align: center;
+  flex: 0 0 auto;
 }
 
 .coupon-value {
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .coupon-value .symbol {
-  font-size: 14px;
-  margin-right: 2px;
+  font-size: 16px;
+  margin-right: 4px;
 }
 
 .coupon-value .amount {
-  font-size: 28px;
-  font-weight: bold;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .coupon-condition {
-  font-size: 11px;
-  margin-top: 5px;
+  font-size: 12px;
+  margin-top: 8px;
   opacity: 0.9;
   text-align: center;
+  font-weight: 500;
 }
 
 .coupon-right {
   flex: 1;
-  padding: 15px;
+  padding: 20px 16px 16px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
 }
 
 .coupon-name {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   color: #333;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  line-height: 1.3;
 }
 
 .coupon-time, .coupon-stock {
   font-size: 12px;
-  color: #999;
+  color: #666;
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 4px;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
 .coupon-action {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 16px;
+  right: 16px;
 }
 
 .coupon-card.claimed {
-  opacity: 0.7;
-  border-color: #ddd;
+  opacity: 0.8;
+  border: 1px solid #eee;
 }
 
 .coupon-card.claimed .coupon-left {
-  background: #999;
+  background: #f0f0f0;
+  color: #666;
+}
+
+.coupon-card.claimed .coupon-name {
+  color: #666;
+}
+
+.coupon-card.claimed .coupon-time,
+.coupon-card.claimed .coupon-stock {
+  color: #999;
+}
+
+.coupon-card.claimed .coupon-action button {
+  opacity: 0.8;
 }
 
 /* 底部 Footer */
@@ -1048,7 +1080,7 @@ const handleProfileClick = () => {
   .fruit-list-grid { grid-template-columns: repeat(3, 1fr); }
   .category-menu { display: none; }
   .hero-section { height: auto; flex-direction: column; }
-  .coupon-list { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .coupon-list { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 }
 
 @media (max-width: 768px) {
@@ -1059,10 +1091,11 @@ const handleProfileClick = () => {
   .orchard-display { flex-direction: column; gap: 20px; }
   .quick-nav { flex-wrap: wrap; gap: 20px; }
   .nav-item { width: 45%; }
-  .coupon-list { grid-template-columns: 1fr; }
+  .coupon-list { grid-template-columns: 1fr; gap: 16px; }
   .coupon-card { flex-direction: column; }
-  .coupon-left { width: 100%; padding: 10px; }
-  .coupon-value .amount { font-size: 24px; }
-  .coupon-action { position: relative; top: 0; right: 0; margin-top: 10px; text-align: center; }
+  .coupon-left { width: 100%; padding: 16px; }
+  .coupon-value .amount { font-size: 22px; }
+  .coupon-action { position: relative; top: 0; right: 0; margin-top: 12px; text-align: center; }
+  .coupon-right { padding: 16px 16px 12px; }
 }
 </style>

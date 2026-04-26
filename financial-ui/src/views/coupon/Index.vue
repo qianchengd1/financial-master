@@ -44,8 +44,8 @@
         </el-table-column>
         <el-table-column label="优惠内容" width="150">
           <template #default="scope">
-            <span v-if="scope.row.type === 1">满{{ scope.row.minAmount }}减{{ scope.row.discount }}</span>
-            <span v-else>{{ scope.row.discount }}折</span>
+            <span v-if="scope.row.type === 1">满{{ scope.row.minOrderAmount }}减{{ scope.row.amount }}元</span>
+            <span v-else>{{ (scope.row.discount * 10).toFixed(1) }}折</span>
           </template>
         </el-table-column>
         <el-table-column prop="totalCount" label="总数量" width="80"></el-table-column>
@@ -97,25 +97,25 @@
           </el-radio-group>
         </el-form-item>
         <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="最低消费" prop="minAmount">
-              <el-input-number v-model="couponForm.minAmount" :min="0" :precision="2" style="width: 100%;"></el-input-number>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="couponForm.type === 1 ? '减免金额' : '折扣比例'" prop="discount">
-              <el-input-number
-                v-model="couponForm.discount"
-                :min="0"
-                :max="couponForm.type === 2 ? 9.9 : 9999"
-                :precision="couponForm.type === 1 ? 2 : 1"
-                :step="couponForm.type === 2 ? 0.1 : 1"
-                style="width: 100%;"
-              ></el-input-number>
-              <span v-if="couponForm.type === 2" style="margin-left: 8px; color: #909399;">（输入0.1-9.9，表示1折-9.9折）</span>
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <el-col :span="12">
+          <el-form-item label="最低消费" prop="minOrderAmount">
+            <el-input-number v-model="couponForm.minOrderAmount" :min="0" :precision="2" style="width: 100%;"></el-input-number>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item :label="couponForm.type === 1 ? '减免金额' : '折扣比例'" :prop="couponForm.type === 1 ? 'amount' : 'discount'">
+            <el-input-number
+              v-model="couponAmount"
+              :min="0"
+              :max="couponForm.type === 2 ? 1 : 9999"
+              :precision="couponForm.type === 1 ? 2 : 2"
+              :step="couponForm.type === 2 ? 0.1 : 1"
+              style="width: 100%;"
+            ></el-input-number>
+            <span v-if="couponForm.type === 2" style="margin-left: 8px; color: #909399;">（输入0.1-1.0，如0.7表示7折）</span>
+          </el-form-item>
+        </el-col>
+      </el-row>
         <el-form-item label="发放数量" prop="totalCount">
           <el-input-number v-model="couponForm.totalCount" :min="1" style="width: 100%;"></el-input-number>
         </el-form-item>
@@ -163,7 +163,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getCouponList, addCoupon, updateCoupon, deleteCoupon } from '../../api/coupon'
 
@@ -195,7 +195,8 @@ const couponForm = reactive({
   id: null,
   name: '',
   type: 1,
-  minAmount: 0,
+  minOrderAmount: 0,
+  amount: 0,
   discount: 0,
   totalCount: 100,
   startTime: '',
@@ -211,8 +212,11 @@ const rules = {
   type: [
     { required: true, message: '请选择券类型', trigger: 'change' }
   ],
+  amount: [
+    { required: true, message: '请输入减免金额', trigger: 'blur' }
+  ],
   discount: [
-    { required: true, message: '请输入优惠金额/折扣', trigger: 'blur' }
+    { required: true, message: '请输入折扣比例', trigger: 'blur' }
   ],
   totalCount: [
     { required: true, message: '请输入发放数量', trigger: 'blur' }
@@ -224,6 +228,29 @@ const rules = {
     { required: true, message: '请选择结束时间', trigger: 'change' }
   ]
 }
+
+// 计算属性：根据类型动态绑定金额字段
+const couponAmount = computed({
+  get() {
+    return couponForm.type === 1 ? couponForm.amount : couponForm.discount
+  },
+  set(value) {
+    if (couponForm.type === 1) {
+      couponForm.amount = value
+    } else {
+      couponForm.discount = value
+    }
+  }
+})
+
+// 监听类型变化，重置另一个字段
+watch(() => couponForm.type, (newType) => {
+  if (newType === 1) {
+    couponForm.discount = 0
+  } else {
+    couponForm.amount = 0
+  }
+})
 
 const loadCouponList = async () => {
   loading.value = true
@@ -273,7 +300,8 @@ const resetForm = () => {
   couponForm.id = null
   couponForm.name = ''
   couponForm.type = 1
-  couponForm.minAmount = 0
+  couponForm.minOrderAmount = 0
+  couponForm.amount = 0
   couponForm.discount = 0
   couponForm.totalCount = 100
   couponForm.startTime = ''
@@ -304,10 +332,26 @@ const handleSubmit = async () => {
     if (valid) {
       try {
         let res
-        if (isEdit.value) {
-          res = await updateCoupon(couponForm)
+        // 创建提交数据，确保正确传递amount或discount
+        const submitData = {
+          ...couponForm
+        }
+        
+        // 根据类型设置正确的字段
+        if (couponForm.type === 1) {
+          // 满减券：使用amount，清空discount
+          submitData.amount = couponForm.amount
+          submitData.discount = null
         } else {
-          res = await addCoupon(couponForm)
+          // 折扣券：使用discount，清空amount
+          submitData.discount = couponForm.discount
+          submitData.amount = null
+        }
+        
+        if (isEdit.value) {
+          res = await updateCoupon(submitData)
+        } else {
+          res = await addCoupon(submitData)
         }
         if (res.code === 20000) {
           ElMessage.success(isEdit.value ? '修改成功' : '添加成功')

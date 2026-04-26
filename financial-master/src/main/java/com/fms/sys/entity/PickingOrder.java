@@ -153,4 +153,10 @@ public class PickingOrder implements Serializable {
      */
     @TableField(exist = false)
     private Boolean hasComment;
+
+    /**
+     * 客户名称（非数据库字段，用于前端显示）
+     */
+    @TableField(exist = false)
+    private String customerName;
 }

@@ -1,14 +1,11 @@
 package com.fms.sys.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fms.common.vo.Result;
 import com.fms.sys.entity.Schedule;
 import com.fms.sys.service.IScheduleService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/schedule")
@@ -26,16 +23,7 @@ public class ScheduleController {
                                        @RequestParam(required = false) String startDate,
                                        @RequestParam(required = false) String endDate,
                                        @RequestParam(required = false) Integer status) {
-        Page<Schedule> page = new Page<>(current, size);
-        QueryWrapper<Schedule> wrapper = new QueryWrapper<>();
-        if (startDate != null && endDate != null) {
-            wrapper.between("date", startDate, endDate);
-        }
-        if (status != null) {
-            wrapper.eq("status", status);
-        }
-        wrapper.orderByDesc("date");
-        Page<Schedule> result = scheduleService.page(page, wrapper);
+        Page<Schedule> result = scheduleService.getScheduleList(startDate, endDate, status, current, size);
         return Result.success(result);
     }
 
@@ -44,8 +32,7 @@ public class ScheduleController {
      */
     @PostMapping
     public Result<String> add(@RequestBody Schedule schedule) {
-        schedule.setCreateTime(LocalDateTime.now());
-        boolean success = scheduleService.save(schedule);
+        boolean success = scheduleService.addSchedule(schedule);
         return success ? Result.success("添加成功") : Result.fail("添加失败");
     }
 
@@ -54,7 +41,7 @@ public class ScheduleController {
      */
     @PutMapping
     public Result<String> update(@RequestBody Schedule schedule) {
-        boolean success = scheduleService.updateById(schedule);
+        boolean success = scheduleService.updateSchedule(schedule);
         return success ? Result.success("修改成功") : Result.fail("修改失败");
     }
 
@@ -63,12 +50,7 @@ public class ScheduleController {
      */
     @PutMapping("/disable")
     public Result<String> disable(@RequestBody Schedule schedule) {
-        Schedule existSchedule = scheduleService.getById(schedule.getId());
-        if (existSchedule == null) {
-            return Result.fail("配置不存在");
-        }
-        existSchedule.setStatus(0);
-        boolean success = scheduleService.updateById(existSchedule);
+        boolean success = scheduleService.disableSchedule(schedule.getId());
         return success ? Result.success("设置成功") : Result.fail("设置失败");
     }
 
@@ -77,7 +59,7 @@ public class ScheduleController {
      */
     @DeleteMapping("/{id}")
     public Result<String> delete(@PathVariable Long id) {
-        boolean success = scheduleService.removeById(id);
+        boolean success = scheduleService.deleteSchedule(id);
         return success ? Result.success("删除成功") : Result.fail("删除失败");
     }
 }
